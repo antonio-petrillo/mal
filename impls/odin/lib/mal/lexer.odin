@@ -1,0 +1,242 @@
+package mal
+
+import "core:os"
+import "core:fmt"
+import "core:unicode"
+import "core:unicode/utf8"
+
+Pos :: struct {
+	line: int,
+	column: int,
+	offset: int,
+}
+
+Token :: struct {
+	using pos: Pos,
+	kind: Token_Kind,
+	text: string,
+}
+
+Token_Kind :: enum {
+	Invalid,
+	EOF,
+
+	Nil,
+	True,
+	False,
+	Number,
+	String,
+	Symbol,
+
+	Left_Paren,
+	Right_Paren,
+	Left_Bracket,
+	Right_Bracket,
+	Left_Curly,
+	Right_Curly,
+
+	Quote,
+	Quasi_Quote,
+	Unquote,
+	Splice_Unquote,
+	Deref,
+	Metadata,
+}
+
+@(rodata)
+token_kind_string := [Token_Kind]string {
+	.Invalid        = "INVALID",
+	.EOF            = "eof",
+
+	.Nil            = "nil",
+
+	.True           = "true",
+	.False          = "false",
+	.Symbol         = "symbol",
+	.String         = "string",
+	.Number         = "number",
+
+	.Left_Paren     = "(",
+	.Right_Paren    = ")",
+	.Left_Bracket   = "[",
+	.Right_Bracket  = "]",
+	.Left_Curly     = "{",
+	.Right_Curly    = "}",
+	.Quote          = "'",
+	.Quasi_Quote    = "`",
+	.Unquote        = "~",
+	.Splice_Unquote = "~@",
+	.Deref          = "@",
+	.Metadata       = "^",
+}
+
+Lexer :: struct {
+	using pos: Pos,
+	data: string,
+	filename: string,
+	ch: rune,
+	w: int,
+	curr_line_offset: int,
+}
+
+lexer_init :: proc(l: ^Lexer, filename: string, data: string) {
+	l ^= {
+		pos = {line = 1},
+		data = data,
+		filename = filename,
+		ch = 0,
+		w = 0,
+	}
+	next_rune(l)
+	if l.ch == utf8.RUNE_BOM {
+		next_rune(l)
+	}
+}
+
+next_rune :: proc(l: ^Lexer) -> rune {
+	if l.offset < len(l.data) {
+		l.offset += l.w
+		l.ch, l.w = utf8.decode_rune_in_string(l.data[l.offset:])
+		l.column = l.offset - l.curr_line_offset
+	}
+
+	if l.offset >= len(l.data) {
+		l.ch = utf8.RUNE_EOF
+		l.w = 1
+	}
+
+	return l.ch
+}
+
+peek_rune :: proc(l: ^Lexer) -> rune {
+	copy_lexer := l^
+	return next_rune(&copy_lexer)
+}
+
+syntax_error :: proc(l: ^Lexer, tok: Token, format: string, args: ..any) {
+	fmt.eprintf("%s(%d:%d) Syntax Error: ", l.filename, tok.line, tok.column)
+	fmt.eprintfln(format, args)
+	os.exit(1)
+}
+
+get_token :: proc(l: ^Lexer) -> (token: Token) {
+	skip_whitespace :: proc(l: ^Lexer) {
+		for l.offset < len(l.data) {
+			switch l.ch {
+			case ' ', ',', '\t', '\r', '\f', '\v':
+				next_rune(l)
+			case '\n':
+				l.line += 1
+				l.curr_line_offset = l.offset
+				l.column = 1
+				next_rune(l)
+			case ';':
+				for l.ch != '\n' && l.ch != utf8.RUNE_EOF {
+					next_rune(l)
+				}
+				skip_whitespace(l)
+			case:
+				return
+			}
+		}
+		return
+	}
+
+	skip_whitespace(l)
+
+	token.pos = l.pos
+	token.kind = .Invalid
+
+	ch := l.ch
+	next_rune(l)
+
+	switch ch {
+	case utf8.RUNE_ERROR:
+		syntax_error(l, token, "illegal character found: %c", ch)
+
+	case utf8.RUNE_EOF, '\x00': token.kind = .EOF
+
+	case '(': token.kind = .Left_Paren
+
+	case ')': token.kind = .Right_Paren
+
+	case '[': token.kind = .Left_Bracket
+
+	case ']': token.kind = .Right_Bracket
+
+	case '{': token.kind = .Left_Curly
+
+	case '}': token.kind = .Right_Curly
+
+	case '\'': token.kind = .Quote
+
+	case '`': token.kind = .Quasi_Quote
+
+	case '@': token.kind = .Deref
+
+	case '^': token.kind = .Metadata
+
+	case '~':
+		next := l.ch
+		if next == '@' {
+			token.kind = .Splice_Unquote
+			next_rune(l)
+		} else {
+			token.kind = .Unquote
+		}
+
+	case '-':
+		next := l.ch
+		if next < '0' || next > '9' {
+			token.kind = .Symbol
+			break
+		}
+		fallthrough
+
+	case '0'..='9':
+		for l.offset < len(l.data) {
+			if l.ch < '0' || l.ch > '9' { break }
+			next_rune(l)
+		}
+		token.kind = .Number
+
+	case '"':
+		escape_state := false
+		token.kind = .String
+		for l.offset < len(l.data) {
+			if escape_state {
+				switch l.ch {
+				case 'a', 'b', 'e', 'f', 'n', 'r', 't', 'v', '\\', '\"', '\'':
+					escape_state = false
+				case:
+					syntax_error(l, token, "character '%c' don't need to be escaped", l.ch)
+				}
+			}
+			else if l.ch == '\\' { escape_state = true }
+			else if l.ch == '"' { break }
+			next_rune(l)
+		}
+		if l.ch != '"' {
+			syntax_error(l, token, "unterminated string")
+		}
+		next_rune(l)
+
+	case:
+		for l.offset < len(l.data) {
+			if unicode.is_white_space(l.ch) || l.ch == ')' || l.ch == ']' || l.ch == '}' {
+				break
+			}
+			next_rune(l)
+		}
+		token.kind = .Symbol
+	}
+
+	token.text = l.data[token.offset:l.offset]
+
+	return
+}
+
+peek_token :: proc(l: ^Lexer) -> (token: Token) {
+	lexer := l^
+	return get_token(&lexer)
+}

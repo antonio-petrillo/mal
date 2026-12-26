@@ -2,10 +2,6 @@ package mal
 
 import "core:fmt"
 
-read :: proc(input: string) -> string {
-	return input
-}
-
 eval :: proc(input: string) -> string {
 	return input
 }
