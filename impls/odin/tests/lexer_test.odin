@@ -6,7 +6,11 @@ import "mal:mal"
 
 test_expected_tokens :: proc(t: ^testing.T, lexer: ^mal.Lexer, expected: []mal.Token) {
 	for tok in expected {
-		got := mal.get_token(lexer)
+		got := mal.peek_token(lexer)
+		testing.expect_value(t, got.kind, tok.kind)
+		testing.expect_value(t, got.text, tok.text)
+
+		got = mal.get_token(lexer)
 		testing.expect_value(t, got.kind, tok.kind)
 		testing.expect_value(t, got.text, tok.text)
 	}
@@ -206,38 +210,4 @@ test_lex_source_code :: proc(t: ^testing.T) {
 	}
 
 	test_expected_tokens(t, &lexer, expected[:])
-}
-
-@(test)
-test_peek_token_dont_advance_lexer :: proc(t: ^testing.T) {
-	data := "a b c"
-	lexer: mal.Lexer
-	mal.lexer_init(&lexer, "<test peek token don't advance lexer>", data)
-
-	got := mal.peek_token(&lexer)
-	testing.expect_value(t, got.kind, .Symbol)
-	testing.expect_value(t, got.text, "a")
-
-	got = mal.get_token(&lexer)
-	testing.expect_value(t, got.kind, .Symbol)
-	testing.expect_value(t, got.text, "a")
-
-	got = mal.peek_token(&lexer)
-	testing.expect_value(t, got.kind, .Symbol)
-	testing.expect_value(t, got.text, "b")
-
-	got = mal.get_token(&lexer)
-	testing.expect_value(t, got.kind, .Symbol)
-	testing.expect_value(t, got.text, "b")
-
-	got = mal.peek_token(&lexer)
-	testing.expect_value(t, got.kind, .Symbol)
-	testing.expect_value(t, got.text, "c")
-
-	got = mal.get_token(&lexer)
-	testing.expect_value(t, got.kind, .Symbol)
-	testing.expect_value(t, got.text, "c")
-
-	got = mal.get_token(&lexer)
-	testing.expect_value(t, got.kind, .EOF)
 }
