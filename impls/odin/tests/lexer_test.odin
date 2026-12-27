@@ -5,6 +5,8 @@ import "core:testing"
 import "mal:mal"
 
 test_expected_tokens :: proc(t: ^testing.T, lexer: ^mal.Lexer, expected: []mal.Token) {
+	context.allocator = context.temp_allocator
+	defer free_all(context.temp_allocator)
 	for tok in expected {
 		got := mal.peek_token(lexer)
 		testing.expect_value(t, got.kind, tok.kind)
@@ -93,7 +95,7 @@ test_lex_symbols :: proc(t: ^testing.T) {
 		{ kind = .Symbol, text = "+" },
 		{ kind = .Symbol, text = "-" },
 		{ kind = .Symbol, text = "/" },
-		{ kind = .String, text = `"asdf"` },
+		{ kind = .String, text = `asdf` },
 		{ kind = .Right_Paren, text = ")" },
 	}
 
@@ -138,17 +140,19 @@ symbol
 "another string"
 "multi
 line"
+"\"quoted string\""
 ```
 	lexer: mal.Lexer
 	mal.lexer_init(&lexer, "<test lex strings and symbols>", data)
 
 
 	expected := [?]mal.Token{
-		{ kind = .String, text = `"simple string"` },
+		{ kind = .String, text = `simple string` },
 		{ kind = .Symbol, text = "symbol" },
 		{ kind = .Symbol, text = ":key" },
-		{ kind = .String, text = `"another string"` },
-		{ kind = .String, text = "\"multi\nline\"" },
+		{ kind = .String, text = `another string` },
+		{ kind = .String, text = "multi\nline" },
+		{ kind = .String, text = `"quoted string"` },
 	}
 
 	test_expected_tokens(t, &lexer, expected[:])

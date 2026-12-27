@@ -2,6 +2,7 @@ package mal
 
 import "core:os"
 import "core:fmt"
+import "core:strings"
 import "core:unicode"
 import "core:unicode/utf8"
 
@@ -113,12 +114,28 @@ peek_rune :: proc(l: ^Lexer) -> rune {
 	return next_rune(&copy_lexer)
 }
 
-syntax_error :: proc(l: ^Lexer, tok: Token, format: string, args: ..any) {
+mal_error :: proc(l: ^Lexer, tok: Token, format: string, args: ..any) {
 	fmt.eprintf("%s(%d:%d) Syntax Error: ", l.filename, tok.line, tok.column)
 	fmt.eprintfln(format, args)
 	os.exit(1)
 }
 
+@(rodata)
+escaped_runes := [0xFF]rune{
+	'a' = '\a',
+	'b' = '\b',
+	'e' = '\e',
+	'f' = '\f',
+	'n' = '\n',
+	'r' = '\r',
+	't' = '\t',
+	'v' = '\v',
+	'\\' = '\\',
+	'"' = '"',
+	'\'' = '\'',
+}
+
+// TODO(nto): add f64
 get_token :: proc(l: ^Lexer) -> (token: Token) {
 	skip_whitespace :: proc(l: ^Lexer) {
 		for l.offset < len(l.data) {
@@ -152,7 +169,7 @@ get_token :: proc(l: ^Lexer) -> (token: Token) {
 
 	switch ch {
 	case utf8.RUNE_ERROR:
-		syntax_error(l, token, "illegal character found: %c", ch)
+		mal_error(l, token, "illegal character found: %c", ch)
 
 	case utf8.RUNE_EOF, '\x00': token.kind = .EOF
 
@@ -203,23 +220,28 @@ get_token :: proc(l: ^Lexer) -> (token: Token) {
 	case '"':
 		escape_state := false
 		token.kind = .String
+		str := strings.builder_make()
 		for l.offset < len(l.data) {
 			if escape_state {
 				switch l.ch {
 				case 'a', 'b', 'e', 'f', 'n', 'r', 't', 'v', '\\', '\"', '\'':
 					escape_state = false
+					strings.write_rune(&str, escaped_runes[l.ch])
 				case:
-					syntax_error(l, token, "character '%c' don't need to be escaped", l.ch)
+					mal_error(l, token, "character '%c' don't need to be escaped", l.ch)
 				}
 			}
 			else if l.ch == '\\' { escape_state = true }
 			else if l.ch == '"' { break }
+			else { strings.write_rune(&str, l.ch) }
 			next_rune(l)
 		}
 		if l.ch != '"' {
-			syntax_error(l, token, "unterminated string")
+			mal_error(l, token, "unterminated string")
 		}
+		token.text = strings.to_string(str) // discard '"'
 		next_rune(l)
+		return
 
 	case:
 		for l.offset < len(l.data) {
