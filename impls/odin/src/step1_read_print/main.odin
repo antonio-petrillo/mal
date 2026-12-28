@@ -15,7 +15,7 @@ main :: proc() {
 		fmt.println("user> ")
 		line, err := bufio.reader_read_string(&reader, '\n')
 		#partial switch err {
-		case .None: continue loop
+		case .None:
 		case .EOF: break loop
 		case:
 			fmt.eprintln("Readline err:", err)
@@ -24,7 +24,9 @@ main :: proc() {
 		defer delete(line)
 		clean_line := strings.trim_space(line)
 
-		fmt.println(mal.rep(clean_line))
+		output := mal.rep(clean_line)
+		fmt.println(output)
+		delete(output)
 		os.flush(os.stdout)
 	}
 }

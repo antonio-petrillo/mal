@@ -3,6 +3,7 @@ package mal
 Mal_Nil :: struct{}
 
 Symbol :: distinct string
+Keyword :: distinct string
 
 Mal_List :: distinct [dynamic]Mal_Value
 Mal_Vector :: distinct [dynamic]Mal_Value
@@ -18,6 +19,7 @@ Mal_Value :: union {
 	f64,
 	string,
 	Symbol,
+	Keyword,
 	Mal_List,
 	Mal_Vector,
 	Mal_Map,
@@ -45,6 +47,9 @@ value_equal :: proc(a, b: Mal_Value) -> (ok: bool) {
 		return bval == val
 	case Symbol:
 		bval := b.(Symbol) or_return
+		return bval == val
+	case Keyword:
+		bval := b.(Keyword) or_return
 		return bval == val
 	case Mal_List:
 		bval := b.(Mal_List) or_return
@@ -80,6 +85,7 @@ delete_value :: proc(val: Mal_Value) {
 	case Mal_Nil, bool, i64, f64: // nil
 	case string: delete(kind)
 	case Symbol: delete(string(kind))
+	case Keyword: delete(string(kind))
 	case Mal_List:
 		for el in kind {
 			delete_value(el)

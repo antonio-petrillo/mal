@@ -28,6 +28,7 @@ Token_Kind :: enum {
 	Number,
 	String,
 	Symbol,
+	Keyword,
 
 	Left_Paren,
 	Right_Paren,
@@ -54,6 +55,7 @@ token_kind_string := [Token_Kind]string {
 	.True           = "true",
 	.False          = "false",
 	.Symbol         = "symbol",
+	.Keyword        = "keyword",
 	.String         = "string",
 	.Number         = "number",
 
@@ -235,7 +237,7 @@ get_token :: proc(l: ^Lexer) -> (token: Token) {
 			}
 			next_rune(l)
 		}
-		token.kind = .Symbol
+		token.kind = l.data[token.offset] == ':' ? .Keyword : .Symbol
 
 	}
 

@@ -45,6 +45,8 @@ read_atom :: proc(lexer: ^Lexer, tok: Token) -> (val: Mal_Value) {
 		val = strings.clone(tok.text)
 	case .Symbol:
 		val = Symbol(strings.clone(tok.text))
+	case .Keyword:
+		val = Keyword(strings.clone(tok.text))
 	case: mal_error(lexer, tok, "unexpected token: %v", tok)
 	}
 	return

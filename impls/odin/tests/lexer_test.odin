@@ -145,7 +145,7 @@ test_lex_string :: proc(t: ^testing.T) {
 	data := ```
 "simple string"
 symbol
-:key
+:keyword
 "another string"
 "multi
 line"
@@ -158,7 +158,7 @@ line"
 	expected := [?]mal.Token{
 		{ kind = .String, text = `simple string` },
 		{ kind = .Symbol, text = "symbol" },
-		{ kind = .Symbol, text = ":key" },
+		{ kind = .Keyword, text = ":keyword" },
 		{ kind = .String, text = `another string` },
 		{ kind = .String, text = "multi\nline" },
 		{ kind = .String, text = `\"quoted string\"` },
@@ -237,6 +237,33 @@ nil
 ```
 	lexer: mal.Lexer
 	mal.lexer_init(&lexer, "<test lex atoms>", data)
+
+
+	expected := [?]mal.Token{
+		{ kind = .String, text = "string" },
+		{ kind = .Symbol, text = "symbol" },
+		{ kind = .Number, text = "123" },
+		{ kind = .True, text = "true" },
+		{ kind = .False, text = "false" },
+		{ kind = .Nil, text = "nil" },
+	}
+
+	test_expected_tokens(t, &lexer, expected[:])
+}
+
+
+@(test)
+test_lex_ignore_comments :: proc(t: ^testing.T) {
+	data := ```
+"string" ; this is a string
+symbol   ; this is a symbol
+123      ; this is a number
+true     ; this is boolean true
+false    ; this is boolean false
+nil      ; this is nil value
+```
+	lexer: mal.Lexer
+	mal.lexer_init(&lexer, "<test lex skip comments>", data)
 
 
 	expected := [?]mal.Token{
