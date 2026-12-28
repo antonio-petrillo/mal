@@ -4,20 +4,29 @@ import "core:testing"
 
 import "mal:mal"
 
-test_expected_tokens :: proc(t: ^testing.T, lexer: ^mal.Lexer, expected: []mal.Token) {
-	context.allocator = context.temp_allocator
-	defer free_all(context.temp_allocator)
+@(test)
+test_expect_eof_on_empty_source :: proc(t: ^testing.T) {
+	lexer: mal.Lexer
+	mal.lexer_init(&lexer, "<test lex empty source>", "")
+
+	tok := mal.get_token(&lexer)
+	testing.expect_value(t, tok.kind, .EOF)
+	tok = mal.get_token(&lexer)
+	testing.expect_value(t, tok.kind, .EOF)
+}
+
+test_expected_tokens :: proc(t: ^testing.T, lexer: ^mal.Lexer, expected: []mal.Token, loc := #caller_location) {
 	for tok in expected {
 		got := mal.peek_token(lexer)
-		testing.expect_value(t, got.kind, tok.kind)
-		testing.expect_value(t, got.text, tok.text)
+		testing.expect_value(t, got.kind, tok.kind, loc = loc)
+		testing.expect_value(t, got.text, tok.text, loc = loc)
 
 		got = mal.get_token(lexer)
-		testing.expect_value(t, got.kind, tok.kind)
-		testing.expect_value(t, got.text, tok.text)
+		testing.expect_value(t, got.kind, tok.kind, loc = loc)
+		testing.expect_value(t, got.text, tok.text, loc = loc)
 	}
 	got_eof := mal.get_token(lexer)
-	testing.expect_value(t, got_eof.kind, .EOF)
+	testing.expect_value(t, got_eof.kind, .EOF, loc = loc)
 }
 
 @(test)
@@ -152,7 +161,7 @@ line"
 		{ kind = .Symbol, text = ":key" },
 		{ kind = .String, text = `another string` },
 		{ kind = .String, text = "multi\nline" },
-		{ kind = .String, text = `"quoted string"` },
+		{ kind = .String, text = `\"quoted string\"` },
 	}
 
 	test_expected_tokens(t, &lexer, expected[:])
@@ -211,6 +220,32 @@ test_lex_source_code :: proc(t: ^testing.T) {
 		{ kind = .Right_Paren, text = ")" },
 		{ kind = .Right_Paren, text = ")" },
 		{ kind = .Right_Paren, text = ")" },
+	}
+
+	test_expected_tokens(t, &lexer, expected[:])
+}
+
+@(test)
+test_lex_atoms :: proc(t: ^testing.T) {
+	data := ```
+"string"
+symbol
+123
+true
+false
+nil
+```
+	lexer: mal.Lexer
+	mal.lexer_init(&lexer, "<test lex atoms>", data)
+
+
+	expected := [?]mal.Token{
+		{ kind = .String, text = "string" },
+		{ kind = .Symbol, text = "symbol" },
+		{ kind = .Number, text = "123" },
+		{ kind = .True, text = "true" },
+		{ kind = .False, text = "false" },
+		{ kind = .Nil, text = "nil" },
 	}
 
 	test_expected_tokens(t, &lexer, expected[:])

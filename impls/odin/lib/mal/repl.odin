@@ -11,8 +11,8 @@ print :: proc(input: string) -> string {
 }
 
 rep :: proc(input: string) -> string {
-	readed := read_str(input)
-	evaluated := eval(readed)
+	/* readed := read_str(input) */
+	evaluated := eval(input)
 	printed := print(evaluated)
 
 	return printed

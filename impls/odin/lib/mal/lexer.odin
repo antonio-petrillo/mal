@@ -120,23 +120,11 @@ mal_error :: proc(l: ^Lexer, tok: Token, format: string, args: ..any) {
 	os.exit(1)
 }
 
-@(rodata)
-escaped_runes := [0xFF]rune{
-	'a' = '\a',
-	'b' = '\b',
-	'e' = '\e',
-	'f' = '\f',
-	'n' = '\n',
-	'r' = '\r',
-	't' = '\t',
-	'v' = '\v',
-	'\\' = '\\',
-	'"' = '"',
-	'\'' = '\'',
-}
-
 // TODO(nto): add f64
 get_token :: proc(l: ^Lexer) -> (token: Token) {
+	defer if token.kind == .Invalid {
+		mal_error(l, token, "invalid token found")
+	}
 	skip_whitespace :: proc(l: ^Lexer) {
 		for l.offset < len(l.data) {
 			switch l.ch {
@@ -220,26 +208,23 @@ get_token :: proc(l: ^Lexer) -> (token: Token) {
 	case '"':
 		escape_state := false
 		token.kind = .String
-		str := strings.builder_make()
 		for l.offset < len(l.data) {
 			if escape_state {
 				switch l.ch {
 				case 'a', 'b', 'e', 'f', 'n', 'r', 't', 'v', '\\', '\"', '\'':
 					escape_state = false
-					strings.write_rune(&str, escaped_runes[l.ch])
 				case:
 					mal_error(l, token, "character '%c' don't need to be escaped", l.ch)
 				}
 			}
 			else if l.ch == '\\' { escape_state = true }
 			else if l.ch == '"' { break }
-			else { strings.write_rune(&str, l.ch) }
 			next_rune(l)
 		}
 		if l.ch != '"' {
 			mal_error(l, token, "unterminated string")
 		}
-		token.text = strings.to_string(str) // discard '"'
+		token.text = l.data[token.offset+1 : l.offset] // discard '"'
 		next_rune(l)
 		return
 
@@ -251,9 +236,18 @@ get_token :: proc(l: ^Lexer) -> (token: Token) {
 			next_rune(l)
 		}
 		token.kind = .Symbol
+
 	}
 
 	token.text = l.data[token.offset:l.offset]
+
+	if token.kind == .Symbol {
+		switch token.text {
+		case "true": token.kind = .True
+		case "false": token.kind = .False
+		case "nil": token.kind = .Nil
+		}
+	}
 
 	return
 }
