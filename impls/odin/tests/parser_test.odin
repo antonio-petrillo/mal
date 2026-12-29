@@ -4,7 +4,7 @@ import "core:testing"
 
 import "mal:mal"
 
-test_expected_ast :: proc(t: ^testing.T, source, test_name: string, expected: []mal.Mal_Value, loc := #caller_location) {
+test_expected_ast :: proc(t: ^testing.T, source, test_name: string, expected: []mal.Value, loc := #caller_location) {
 	ast, err := mal.read_str(source, test_name)
 	defer {
 		for node in ast {
@@ -23,14 +23,14 @@ test_expected_ast :: proc(t: ^testing.T, source, test_name: string, expected: []
 
 @(test)
 test_expect_empty_ast_from_empty_source :: proc(t: ^testing.T) {
-	expected := [?]mal.Mal_Value{}
+	expected := [?]mal.Value{}
 	test_expected_ast(t, "", #procedure, expected[:])
 }
 
 @(test)
 test_expect_read_atoms :: proc(t: ^testing.T) {
 	source := `"str" symbol 123 -123`
-	expected := [?]mal.Mal_Value{
+	expected := [?]mal.Value{
 		string("str"),
 		mal.Symbol("symbol"),
 		123,
@@ -43,9 +43,9 @@ test_expect_read_atoms :: proc(t: ^testing.T) {
 @(test)
 test_parse_empty_list :: proc(t: ^testing.T) {
 	source := "( )"
-	list := make(mal.Mal_List)
+	list := make(mal.List)
 	defer delete(list)
-	expected := [?]mal.Mal_Value{list}
+	expected := [?]mal.Value{list}
 
 	test_expected_ast(t, source, #procedure, expected[:])
 }
@@ -61,13 +61,13 @@ test_parse_unbalanced_paren_result_in_error :: proc(t: ^testing.T) {
 @(test)
 test_parse_simple_list :: proc(t: ^testing.T) {
 	source := "(+ 1 2 -42)"
-	list := make(mal.Mal_List)
+	list := make(mal.List)
 	defer delete(list)
 	append(&list, mal.Symbol("+"))
 	append(&list, i64(1))
 	append(&list, i64(2))
 	append(&list, i64(-42))
-	expected := [?]mal.Mal_Value{
+	expected := [?]mal.Value{
 		list,
 	}
 
@@ -77,12 +77,12 @@ test_parse_simple_list :: proc(t: ^testing.T) {
 @(test)
 test_parse_simple_vector :: proc(t: ^testing.T) {
 	source := "[1 2 -42]"
-	vector := make(mal.Mal_Vector)
+	vector := make(mal.Vector)
 	defer delete(vector)
 	append(&vector, i64(1))
 	append(&vector, i64(2))
 	append(&vector, i64(-42))
-	expected := [?]mal.Mal_Value{
+	expected := [?]mal.Value{
 		vector,
 	}
 
@@ -92,12 +92,12 @@ test_parse_simple_vector :: proc(t: ^testing.T) {
 @(test)
 test_parse_simple_map :: proc(t: ^testing.T) {
 	source := `{:key1 1 "key2" 42 '(1 2 3) [4 5 6]}`
-	hmap: mal.Mal_Map
-	hmap.keys = make([dynamic]mal.Mal_Value)
-	hmap.values = make([dynamic]mal.Mal_Value)
-	quoted := make(mal.Mal_List)
-	list := make(mal.Mal_List)
-	vector := make(mal.Mal_Vector)
+	hmap: mal.Map
+	hmap.keys = make([dynamic]mal.Value)
+	hmap.values = make([dynamic]mal.Value)
+	quoted := make(mal.List)
+	list := make(mal.List)
+	vector := make(mal.Vector)
 	defer {
 		delete(hmap.keys)
 		delete(hmap.values)
@@ -126,7 +126,7 @@ test_parse_simple_map :: proc(t: ^testing.T) {
 	append(&hmap.keys, quoted)
 	append(&hmap.values, vector)
 
-	expected := [?]mal.Mal_Value{
+	expected := [?]mal.Value{
 		hmap,
 	}
 
@@ -137,14 +137,14 @@ test_parse_simple_map :: proc(t: ^testing.T) {
 test_parse_quote :: proc(t: ^testing.T) {
 	source := "'a"
 
-	quote := make(mal.Mal_List)
+	quote := make(mal.List)
 
 	defer delete(quote)
 
 	append(&quote, mal.Symbol("quote"))
 	append(&quote, mal.Symbol("a"))
 
-	expected := [?]mal.Mal_Value{
+	expected := [?]mal.Value{
 		quote,
 	}
 
@@ -155,14 +155,14 @@ test_parse_quote :: proc(t: ^testing.T) {
 test_parse_quasi_quote :: proc(t: ^testing.T) {
 	source := "`a"
 
-	quasi_quote := make(mal.Mal_List)
+	quasi_quote := make(mal.List)
 
 	defer delete(quasi_quote)
 
 	append(&quasi_quote, mal.Symbol("quasiquote"))
 	append(&quasi_quote, mal.Symbol("a"))
 
-	expected := [?]mal.Mal_Value{
+	expected := [?]mal.Value{
 		quasi_quote,
 	}
 
@@ -173,14 +173,14 @@ test_parse_quasi_quote :: proc(t: ^testing.T) {
 test_parse_unquote :: proc(t: ^testing.T) {
 	source := "~a"
 
-	unquote := make(mal.Mal_List)
+	unquote := make(mal.List)
 
 	defer delete(unquote)
 
 	append(&unquote, mal.Symbol("unquote"))
 	append(&unquote, mal.Symbol("a"))
 
-	expected := [?]mal.Mal_Value{
+	expected := [?]mal.Value{
 		unquote,
 	}
 
@@ -191,14 +191,14 @@ test_parse_unquote :: proc(t: ^testing.T) {
 test_parse_deref :: proc(t: ^testing.T) {
 	source := "@a"
 
-	deref := make(mal.Mal_List)
+	deref := make(mal.List)
 
 	defer delete(deref)
 
 	append(&deref, mal.Symbol("deref"))
 	append(&deref, mal.Symbol("a"))
 
-	expected := [?]mal.Mal_Value{
+	expected := [?]mal.Value{
 		deref,
 	}
 
@@ -209,14 +209,14 @@ test_parse_deref :: proc(t: ^testing.T) {
 test_parse_splice_unquote :: proc(t: ^testing.T) {
 	source := "~@a"
 
-	splice_unquote := make(mal.Mal_List)
+	splice_unquote := make(mal.List)
 
 	defer delete(splice_unquote)
 
 	append(&splice_unquote, mal.Symbol("splice-unquote"))
 	append(&splice_unquote, mal.Symbol("a"))
 
-	expected := [?]mal.Mal_Value{
+	expected := [?]mal.Value{
 		splice_unquote,
 	}
 
@@ -227,11 +227,11 @@ test_parse_splice_unquote :: proc(t: ^testing.T) {
 test_parse_meta :: proc(t: ^testing.T) {
 	source := "^{:a 1 :b 2} [1 2 3]"
 
-	meta := make(mal.Mal_List)
-	vector := make(mal.Mal_Vector)
-	hmap: mal.Mal_Map
-	hmap.keys = make([dynamic]mal.Mal_Value)
-	hmap.values = make([dynamic]mal.Mal_Value)
+	meta := make(mal.List)
+	vector := make(mal.Vector)
+	hmap: mal.Map
+	hmap.keys = make([dynamic]mal.Value)
+	hmap.values = make([dynamic]mal.Value)
 	defer {
 		delete(meta)
 		delete(vector)
@@ -252,7 +252,7 @@ test_parse_meta :: proc(t: ^testing.T) {
 	append(&meta, vector)
 	append(&meta, hmap)
 
-	expected := [?]mal.Mal_Value{
+	expected := [?]mal.Value{
 		meta,
 	}
 
@@ -273,16 +273,16 @@ test_parse_fibonacci_func :: proc(t: ^testing.T) {
 	context.allocator = context.temp_allocator
 	defer free_all(context.temp_allocator)
 
-	func := make(mal.Mal_List)
-	lambda := make(mal.Mal_List)
-	args := make(mal.Mal_List)
-	ifform := make(mal.Mal_List)
-	cond := make(mal.Mal_List)
-	plus := make(mal.Mal_List)
-	branch1 := make(mal.Mal_List)
-	branch2 := make(mal.Mal_List)
-	sub1 := make(mal.Mal_List)
-	sub2 := make(mal.Mal_List)
+	func := make(mal.List)
+	lambda := make(mal.List)
+	args := make(mal.List)
+	ifform := make(mal.List)
+	cond := make(mal.List)
+	plus := make(mal.List)
+	branch1 := make(mal.List)
+	branch2 := make(mal.List)
+	sub1 := make(mal.List)
+	sub2 := make(mal.List)
 
 	append(&sub1, mal.Symbol("-"))
 	append(&sub1, mal.Symbol("n"))
@@ -320,7 +320,7 @@ test_parse_fibonacci_func :: proc(t: ^testing.T) {
 	append(&func, mal.Symbol("def!"))
 	append(&func, mal.Symbol("fib"))
 	append(&func, lambda)
-	expected := [?]mal.Mal_Value {
+	expected := [?]mal.Value {
 		func,
 	}
 	test_expected_ast(t, source, #procedure, expected[:])

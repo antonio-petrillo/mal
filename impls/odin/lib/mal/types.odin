@@ -1,40 +1,40 @@
 package mal
 
-Mal_Nil :: struct{}
+Nil :: struct{}
 
 Symbol :: distinct string
 Keyword :: distinct string
 
-Mal_List :: distinct [dynamic]Mal_Value
-Mal_Vector :: distinct [dynamic]Mal_Value
-Mal_Map :: struct {
-	keys: [dynamic]Mal_Value,
-	values: [dynamic]Mal_Value,
+List :: distinct [dynamic]Value
+Vector :: distinct [dynamic]Value
+Map :: struct {
+	keys: [dynamic]Value,
+	values: [dynamic]Value,
 }
 
-Mal_Program :: []Mal_Value
+Program :: []Value
 
-Mal_Value :: union {
-	Mal_Nil,
+Value :: union {
+	Nil,
 	bool,
 	i64,
 	f64,
 	string,
 	Symbol,
 	Keyword,
-	Mal_List,
-	Mal_Vector,
-	Mal_Map,
-	Mal_Program,
+	List,
+	Vector,
+	Map,
+	Program,
 }
 
 @(rodata)
-NIL := Mal_Nil{}
+NIL := Nil{}
 
-value_equal :: proc(a, b: Mal_Value) -> (ok: bool) {
+value_equal :: proc(a, b: Value) -> (ok: bool) {
 	switch val in a {
-	case Mal_Nil:
-		bval := b.(Mal_Nil) or_return
+	case Nil:
+		bval := b.(Nil) or_return
 		return bval == val
 	case bool:
 		bval := b.(bool) or_return
@@ -54,21 +54,21 @@ value_equal :: proc(a, b: Mal_Value) -> (ok: bool) {
 	case Keyword:
 		bval := b.(Keyword) or_return
 		return bval == val
-	case Mal_List:
-		bval := b.(Mal_List) or_return
+	case List:
+		bval := b.(List) or_return
 		if len(val) != len(bval) { return }
 		for el, idx in val {
 			if !value_equal(el, bval[idx]) { return false }
 		}
-	case Mal_Vector:
-		bval := b.(Mal_Vector) or_return
+	case Vector:
+		bval := b.(Vector) or_return
 		if len(val) != len(bval) { return }
 		for el, idx in val {
 			if !value_equal(el, bval[idx]) { return false }
 		}
-	case Mal_Map:
+	case Map:
 		// NOTE(nto): this is order depended which is bad for a map
-		bval := b.(Mal_Map) or_return
+		bval := b.(Map) or_return
 		assert(len(val.keys) == len(val.values))
 		assert(len(bval.keys) == len(bval.values))
 		if len(val.keys) != len(bval.keys) { return false }
@@ -78,31 +78,31 @@ value_equal :: proc(a, b: Mal_Value) -> (ok: bool) {
 		for el, idx in val.values {
 			if !value_equal(el, bval.values[idx]) { return false }
 		}
-	case Mal_Program:
-		bval := b.(Mal_Program) or_return
+	case Program:
+		bval := b.(Program) or_return
 		return raw_data(val) == raw_data(bval)
 	}
 
 	return true
 }
 
-delete_value :: proc(val: Mal_Value) {
+delete_value :: proc(val: Value) {
 	switch kind in val {
-	case Mal_Nil, bool, i64, f64: // nil
+	case Nil, bool, i64, f64: // nil
 	case string: delete(kind)
 	case Symbol: delete(string(kind))
 	case Keyword: delete(string(kind))
-	case Mal_List:
+	case List:
 		for el in kind {
 			delete_value(el)
 		}
 		delete(kind)
-	case Mal_Vector:
+	case Vector:
 		for el in kind {
 			delete_value(el)
 		}
 		delete(kind)
-	case Mal_Map:
+	case Map:
 		for el in kind.keys {
 			delete_value(el)
 		}
@@ -111,7 +111,7 @@ delete_value :: proc(val: Mal_Value) {
 		}
 		delete(kind.keys)
 		delete(kind.values)
-	case Mal_Program:
+	case Program:
 		for value in kind {
 			delete_value(value)
 		}

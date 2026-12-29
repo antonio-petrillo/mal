@@ -4,11 +4,11 @@ import "core:fmt"
 import "core:strconv"
 import "core:strings"
 
-read_str :: proc(input: string, filename: string = "repl") -> (vals: Mal_Program, err: Compile_Error) {
+read_str :: proc(input: string, filename: string = "repl") -> (vals: Program, err: Compile_Error) {
 	lexer: Lexer
 	lexer_init(&lexer, filename, input)
 
-	values := make([dynamic]Mal_Value)
+	values := make([dynamic]Value)
 	defer if err != nil {
 		for val in values {
 			delete_value(val)
@@ -27,7 +27,7 @@ read_str :: proc(input: string, filename: string = "repl") -> (vals: Mal_Program
 	return values[:], err
 }
 
-read_form :: proc(lexer: ^Lexer, tok: Token) -> (val: Mal_Value, err: Compile_Error) {
+read_form :: proc(lexer: ^Lexer, tok: Token) -> (val: Value, err: Compile_Error) {
 	#partial switch tok.kind {
 	case .Left_Paren: val = read_list(lexer) or_return
 
@@ -61,17 +61,17 @@ read_form :: proc(lexer: ^Lexer, tok: Token) -> (val: Mal_Value, err: Compile_Er
 	return
 }
 
-read_quoted :: proc(lexer: ^Lexer, quote_sym: string) -> (result: Mal_List, err: Compile_Error) {
+read_quoted :: proc(lexer: ^Lexer, quote_sym: string) -> (result: List, err: Compile_Error) {
 	tok := get_token(lexer) or_return
 	form := read_form(lexer, tok) or_return
 
-	list := make(Mal_List)
+	list := make(List)
 	append(&list, Symbol(strings.clone(quote_sym)))
 	append(&list, form)
 	return list, nil
 }
 
-read_meta :: proc(lexer: ^Lexer) -> (result: Mal_Value, err: Compile_Error) {
+read_meta :: proc(lexer: ^Lexer) -> (result: Value, err: Compile_Error) {
 	tok := get_token(lexer) or_return
 	meta := read_form(lexer, tok) or_return
 	defer if err != nil { delete_value(meta) }
@@ -79,7 +79,7 @@ read_meta :: proc(lexer: ^Lexer) -> (result: Mal_Value, err: Compile_Error) {
 	tok = get_token(lexer) or_return
 	form := read_form(lexer, tok) or_return
 
-	list := make(Mal_List)
+	list := make(List)
 	append(&list, Symbol(strings.clone("with-meta")))
 	append(&list, form)
 	append(&list, meta)
@@ -102,7 +102,7 @@ escaped_runes := [0xFF]rune{
 	'\'' = '\'',
 }
 
-read_atom :: proc(lexer: ^Lexer, tok: Token) -> (val: Mal_Value, err: Compile_Error) {
+read_atom :: proc(lexer: ^Lexer, tok: Token) -> (val: Value, err: Compile_Error) {
 	#partial switch tok.kind {
 	case .Nil: val = NIL
 	case .True: val = true
@@ -141,8 +141,8 @@ read_atom :: proc(lexer: ^Lexer, tok: Token) -> (val: Mal_Value, err: Compile_Er
 	return
 }
 
-read_list :: proc(lexer: ^Lexer) -> (result: Mal_Value, err: Compile_Error) {
-	list := make(Mal_List)
+read_list :: proc(lexer: ^Lexer) -> (result: Value, err: Compile_Error) {
+	list := make(List)
 	defer if err != nil {
 		for val in list {
 			delete_value(val)
@@ -162,8 +162,8 @@ read_list :: proc(lexer: ^Lexer) -> (result: Mal_Value, err: Compile_Error) {
 	return list, nil
 }
 
-read_vector :: proc(lexer: ^Lexer) -> (result: Mal_Value, err: Compile_Error) {
-	vector := make(Mal_Vector)
+read_vector :: proc(lexer: ^Lexer) -> (result: Value, err: Compile_Error) {
+	vector := make(Vector)
 	defer if err != nil {
 		for val in vector {
 			delete_value(val)
@@ -183,10 +183,10 @@ read_vector :: proc(lexer: ^Lexer) -> (result: Mal_Value, err: Compile_Error) {
 	return vector, nil
 }
 
-read_map :: proc(lexer: ^Lexer) -> (result: Mal_Value, err: Compile_Error) {
-	hmap: Mal_Map
-	hmap.keys = make([dynamic]Mal_Value)
-	hmap.values = make([dynamic]Mal_Value)
+read_map :: proc(lexer: ^Lexer) -> (result: Value, err: Compile_Error) {
+	hmap: Map
+	hmap.keys = make([dynamic]Value)
+	hmap.values = make([dynamic]Value)
 	defer if err != nil {
 		for key in hmap.keys {
 			delete_value(key)
