@@ -3,10 +3,11 @@ package mal
 import "core:fmt"
 import "core:strings"
 
-eval :: proc(input: []Mal_Value) -> []Mal_Value {
+eval :: proc(input: Mal_Program) -> []Mal_Value {
 	return input
 }
 
+@(private)
 print_rec :: proc(sb: ^strings.Builder, val: Mal_Value) {
 	switch kind in val {
 	case Mal_Nil: strings.write_string(sb, "nil")
@@ -46,19 +47,30 @@ print_rec :: proc(sb: ^strings.Builder, val: Mal_Value) {
 		if sb.buf[len(sb.buf) - 1] == ' ' { strings.pop_byte(sb) }
 		
 		strings.write_byte(sb, '}')
+	case Mal_Program:
+		for val in kind {
+			print_rec(sb, val)
+		}
 	}
 }
 
-print :: proc(values: []Mal_Value) -> string {
+print :: proc(values: Mal_Program) -> string {
 	sb := strings.builder_make()
-	for val in values {
-		print_rec(&sb, val)
-	}
+	print_rec(&sb, values)
 	return strings.to_string(sb)
 }
 
 rep :: proc(input: string) -> string {
-	readed := read_str(input)
+	readed, err_parse := read_str(input)
+
+	if err_parse != nil {
+		for value in readed {
+			delete_value(value)
+		}
+		delete(readed)
+		return error_string[err_parse]
+	}
+
 	evaluated := eval(readed)
 	printed := print(evaluated)
 

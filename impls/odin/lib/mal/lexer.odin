@@ -116,17 +116,27 @@ peek_rune :: proc(l: ^Lexer) -> rune {
 	return next_rune(&copy_lexer)
 }
 
-mal_error :: proc(l: ^Lexer, tok: Token, format: string, args: ..any) {
-	fmt.eprintf("%s(%d:%d) Syntax Error: ", l.filename, tok.line, tok.column)
-	fmt.eprintfln(format, args)
-	os.exit(1)
+Error :: enum {
+	None,
+	Illegal_Character,
+	Invalid_Token,
+	Wrong_Escape,
+	Unterminated_String,
+	Unbalanced_Parentheses,
+}
+
+@(rodata)
+error_string := [Error]string{
+		.None = "none",
+		.Illegal_Character = "illegal character",
+		.Invalid_Token = "invalid token",
+		.Wrong_Escape = "wrong escape sequence in string",
+		.Unterminated_String = "missing closing \" in string literal",
+		.Unbalanced_Parentheses = "unclosed parentheses",
 }
 
 // TODO(nto): add f64
-get_token :: proc(l: ^Lexer) -> (token: Token) {
-	defer if token.kind == .Invalid {
-		mal_error(l, token, "invalid token found")
-	}
+get_token :: proc(l: ^Lexer) -> (token: Token, err: Error) {
 	skip_whitespace :: proc(l: ^Lexer) {
 		for l.offset < len(l.data) {
 			switch l.ch {
@@ -159,7 +169,8 @@ get_token :: proc(l: ^Lexer) -> (token: Token) {
 
 	switch ch {
 	case utf8.RUNE_ERROR:
-		mal_error(l, token, "illegal character found: %c", ch)
+		err = .Illegal_Character
+		return
 
 	case utf8.RUNE_EOF, '\x00': token.kind = .EOF
 
@@ -216,17 +227,18 @@ get_token :: proc(l: ^Lexer) -> (token: Token) {
 				case 'a', 'b', 'e', 'f', 'n', 'r', 't', 'v', '\\', '\"', '\'':
 					escape_state = false
 				case:
-					mal_error(l, token, "character '%c' don't need to be escaped", l.ch)
+					err = .Wrong_Escape
 				}
 			}
 			else if l.ch == '\\' { escape_state = true }
 			else if l.ch == '"' { break }
 			next_rune(l)
 		}
-		if l.ch != '"' {
-			mal_error(l, token, "unterminated string")
-		}
 		token.text = l.data[token.offset+1 : l.offset] // discard '"'
+		if l.ch != '"' {
+			err = .Unterminated_String
+			return
+		}
 		next_rune(l)
 		return
 
@@ -254,7 +266,7 @@ get_token :: proc(l: ^Lexer) -> (token: Token) {
 	return
 }
 
-peek_token :: proc(l: ^Lexer) -> (token: Token) {
+peek_token :: proc(l: ^Lexer) -> (token: Token, err: Error) {
 	lexer := l^
 	return get_token(&lexer)
 }

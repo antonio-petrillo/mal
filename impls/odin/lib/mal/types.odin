@@ -12,6 +12,8 @@ Mal_Map :: struct {
 	values: [dynamic]Mal_Value,
 }
 
+Mal_Program :: []Mal_Value
+
 Mal_Value :: union {
 	Mal_Nil,
 	bool,
@@ -23,6 +25,7 @@ Mal_Value :: union {
 	Mal_List,
 	Mal_Vector,
 	Mal_Map,
+	Mal_Program,
 }
 
 @(rodata)
@@ -75,6 +78,9 @@ value_equal :: proc(a, b: Mal_Value) -> (ok: bool) {
 		for el, idx in val.values {
 			if !value_equal(el, bval.values[idx]) { return false }
 		}
+	case Mal_Program:
+		bval := b.(Mal_Program) or_return
+		return raw_data(val) == raw_data(bval)
 	}
 
 	return true
@@ -105,5 +111,10 @@ delete_value :: proc(val: Mal_Value) {
 		}
 		delete(kind.keys)
 		delete(kind.values)
+	case Mal_Program:
+		for value in kind {
+			delete_value(value)
+		}
+		delete(kind)
 	}
 }

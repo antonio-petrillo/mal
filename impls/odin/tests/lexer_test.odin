@@ -9,23 +9,28 @@ test_expect_eof_on_empty_source :: proc(t: ^testing.T) {
 	lexer: mal.Lexer
 	mal.lexer_init(&lexer, "<test lex empty source>", "")
 
-	tok := mal.get_token(&lexer)
+	tok, err := mal.get_token(&lexer)
+	if testing.expect_value(t, err, .None) { return }
 	testing.expect_value(t, tok.kind, .EOF)
-	tok = mal.get_token(&lexer)
+	tok, err = mal.get_token(&lexer)
+	if testing.expect_value(t, err, .None) { return }
 	testing.expect_value(t, tok.kind, .EOF)
 }
 
 test_expected_tokens :: proc(t: ^testing.T, lexer: ^mal.Lexer, expected: []mal.Token, loc := #caller_location) {
 	for tok in expected {
-		got := mal.peek_token(lexer)
+		got, err := mal.peek_token(lexer)
+		if testing.expect_value(t, err, .None, loc = loc) { return }
 		testing.expect_value(t, got.kind, tok.kind, loc = loc)
 		testing.expect_value(t, got.text, tok.text, loc = loc)
 
-		got = mal.get_token(lexer)
+		got, err = mal.get_token(lexer)
+		if testing.expect_value(t, err, .None, loc = loc) { return }
 		testing.expect_value(t, got.kind, tok.kind, loc = loc)
 		testing.expect_value(t, got.text, tok.text, loc = loc)
 	}
-	got_eof := mal.get_token(lexer)
+	got_eof, err_on_eof := mal.get_token(lexer)
+	if testing.expect_value(t, err_on_eof, .None, loc = loc) { return }
 	testing.expect_value(t, got_eof.kind, .EOF, loc = loc)
 }
 
