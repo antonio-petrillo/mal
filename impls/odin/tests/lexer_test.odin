@@ -7,7 +7,7 @@ import "mal:mal"
 @(test)
 test_expect_eof_on_empty_source :: proc(t: ^testing.T) {
 	lexer: mal.Lexer
-	mal.lexer_init(&lexer, "<test lex empty source>", "")
+	mal.lexer_init(&lexer, #procedure, "")
 
 	tok, err := mal.get_token(&lexer)
 	if testing.expect_value(t, err, .None) { return }
@@ -38,7 +38,7 @@ test_expected_tokens :: proc(t: ^testing.T, lexer: ^mal.Lexer, expected: []mal.T
 test_lex_numbers :: proc(t: ^testing.T) {
 	data := "(+ 1 2 -42)"
 	lexer: mal.Lexer
-	mal.lexer_init(&lexer, "<test lex number>", data)
+	mal.lexer_init(&lexer, #procedure, data)
 
 	expected := [?]mal.Token{
 		{ kind = .Left_Paren, text = "(" },
@@ -61,7 +61,7 @@ test_lex_more_numbers :: proc(t: ^testing.T) {
  1337 -1337
 )`
 	lexer: mal.Lexer
-	mal.lexer_init(&lexer, "<test lex more number>", data)
+	mal.lexer_init(&lexer, #procedure, data)
 
 	expected := [?]mal.Token{
 		{ kind = .Left_Paren, text = "(" },
@@ -101,7 +101,7 @@ test_lex_more_numbers :: proc(t: ^testing.T) {
 test_lex_symbols :: proc(t: ^testing.T) {
 	data := `'(+ - / "asdf")`
 	lexer: mal.Lexer
-	mal.lexer_init(&lexer, "<test lex symbol>", data)
+	mal.lexer_init(&lexer, #procedure, data)
 
 	expected := [?]mal.Token{
 		{ kind = .Quote, text = "'" },
@@ -125,7 +125,7 @@ test_lex_quotes_and_parentheses :: proc(t: ^testing.T) {
 ' ` ~ ~@ @
 """
 	lexer: mal.Lexer
-	mal.lexer_init(&lexer, "<test lex symbol>", data)
+	mal.lexer_init(&lexer, #procedure, data)
 
 
 	expected := [?]mal.Token{
@@ -157,7 +157,7 @@ line"
 "\"quoted string\""
 ```
 	lexer: mal.Lexer
-	mal.lexer_init(&lexer, "<test lex strings and symbols>", data)
+	mal.lexer_init(&lexer, #procedure, data)
 
 
 	expected := [?]mal.Token{
@@ -183,7 +183,7 @@ test_lex_source_code :: proc(t: ^testing.T) {
        (fib (- n 2))))))
 ```
 	lexer: mal.Lexer
-	mal.lexer_init(&lexer, "<test lex source code>", data)
+	mal.lexer_init(&lexer, #procedure, data)
 
 
 	expected := [?]mal.Token{
@@ -241,7 +241,7 @@ false
 nil
 ```
 	lexer: mal.Lexer
-	mal.lexer_init(&lexer, "<test lex atoms>", data)
+	mal.lexer_init(&lexer, #procedure, data)
 
 
 	expected := [?]mal.Token{
@@ -268,7 +268,7 @@ false    ; this is boolean false
 nil      ; this is nil value
 ```
 	lexer: mal.Lexer
-	mal.lexer_init(&lexer, "<test lex skip comments>", data)
+	mal.lexer_init(&lexer, #procedure, data)
 
 
 	expected := [?]mal.Token{
@@ -281,4 +281,66 @@ nil      ; this is nil value
 	}
 
 	test_expected_tokens(t, &lexer, expected[:])
+}
+
+@(test)
+test_lex_all_kind_of_tokens :: proc(t: ^testing.T) {
+	data := """
+\"string\"
+symbol
+123
+true
+false
+nil
+:keyword
+()
+[]
+{}
+' ` @ ~ ~@ ^
+"""
+	lexer: mal.Lexer
+	mal.lexer_init(&lexer, #procedure, data)
+
+	expected := [?]mal.Token{
+		{ kind = .String, text = "string" },
+		{ kind = .Symbol, text = "symbol" },
+		{ kind = .Number, text = "123" },
+		{ kind = .True, text = "true" },
+		{ kind = .False, text = "false" },
+		{ kind = .Nil, text = "nil" },
+		{ kind = .Keyword, text = ":keyword" },
+		{ kind = .Left_Paren, text = "(" },
+		{ kind = .Right_Paren, text = ")" },
+		{ kind = .Left_Bracket, text = "[" },
+		{ kind = .Right_Bracket, text = "]" },
+		{ kind = .Left_Curly, text = "{" },
+		{ kind = .Right_Curly, text = "}" },
+		{ kind = .Quote, text = "'" },
+		{ kind = .Quasi_Quote, text = "`" },
+		{ kind = .Deref, text = "@" },
+		{ kind = .Unquote, text = "~" },
+		{ kind = .Splice_Unquote, text = "~@" },
+		{ kind = .Meta, text = "^" },
+	}
+
+	test_expected_tokens(t, &lexer, expected[:])
+}
+
+@(test)
+test_expect_error_on_unclosed_string_literal :: proc(t: ^testing.T) {
+	lexer: mal.Lexer
+	mal.lexer_init(&lexer, #procedure, `"unclosed`)
+
+	tok, err := mal.get_token(&lexer)
+	testing.expect_value(t, err, .Unterminated_String)
+}
+
+
+@(test)
+test_expect_error_on_wrong_char_escape :: proc(t: ^testing.T) {
+	lexer: mal.Lexer
+	mal.lexer_init(&lexer, #procedure, `"this not valid \z"`)
+
+	tok, err := mal.get_token(&lexer)
+	testing.expect_value(t, err, .Wrong_Escape)
 }

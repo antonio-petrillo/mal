@@ -64,7 +64,7 @@ rep :: proc(input: string) -> string {
 	readed, err_parse := read_str(input)
 
 	if err_parse != nil {
-		return strings.clone(error_string[err_parse])
+		return strings.clone(compile_error_string[err_parse])
 	}
 
 	evaluated := eval(readed)

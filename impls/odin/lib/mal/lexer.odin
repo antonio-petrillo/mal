@@ -116,27 +116,8 @@ peek_rune :: proc(l: ^Lexer) -> rune {
 	return next_rune(&copy_lexer)
 }
 
-Error :: enum {
-	None,
-	Illegal_Character,
-	Invalid_Token,
-	Wrong_Escape,
-	Unterminated_String,
-	Unbalanced_Parentheses,
-}
-
-@(rodata)
-error_string := [Error]string{
-		.None = "none",
-		.Illegal_Character = "illegal character",
-		.Invalid_Token = "invalid token",
-		.Wrong_Escape = "wrong escape sequence in string",
-		.Unterminated_String = "unbalanced string literal",
-		.Unbalanced_Parentheses = "unbalanced parentheses",
-}
-
 // TODO(nto): add f64
-get_token :: proc(l: ^Lexer) -> (token: Token, err: Error) {
+get_token :: proc(l: ^Lexer) -> (token: Token, err: Compile_Error) {
 	skip_whitespace :: proc(l: ^Lexer) {
 		for l.offset < len(l.data) {
 			switch l.ch {
@@ -228,6 +209,7 @@ get_token :: proc(l: ^Lexer) -> (token: Token, err: Error) {
 					escape_state = false
 				case:
 					err = .Wrong_Escape
+					return
 				}
 			}
 			else if l.ch == '\\' { escape_state = true }
@@ -256,17 +238,26 @@ get_token :: proc(l: ^Lexer) -> (token: Token, err: Error) {
 	token.text = l.data[token.offset:l.offset]
 
 	if token.kind == .Symbol {
-		switch token.text {
-		case "true": token.kind = .True
-		case "false": token.kind = .False
-		case "nil": token.kind = .Nil
-		}
+		detect_symbol_kind(&token)
 	}
 
 	return
 }
 
-peek_token :: proc(l: ^Lexer) -> (token: Token, err: Error) {
+detect_symbol_kind :: proc(token: ^Token) {
+	switch token.text {
+	case "true": token.kind = .True
+	case "false": token.kind = .False
+	case "nil": token.kind = .Nil
+	case "deref": token.kind = .Deref
+	case "quote": token.kind = .Quote
+	case "quasiquote": token.kind = .Quasi_Quote
+	case "unquote": token.kind = .Unquote
+	case "splice-unquote": token.kind = .Splice_Unquote
+	}
+}
+
+peek_token :: proc(l: ^Lexer) -> (token: Token, err: Compile_Error) {
 	lexer := l^
 	return get_token(&lexer)
 }
