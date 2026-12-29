@@ -33,14 +33,46 @@ read_form :: proc(lexer: ^Lexer, tok: Token) -> (val: Mal_Value, err: Error) {
 	case .Left_Bracket: val = read_vector(lexer) or_return
 	case .Left_Curly: val = read_map(lexer) or_return
 	case .Invalid, .EOF:  return nil, .Invalid_Token
-	case .Nil, .True, .False, .Number, .String, .Symbol:
+	case .Nil, .True, .False, .Number, .String, .Symbol, .Keyword:
 		val = read_atom(lexer, tok) or_return
+	case .Quote: val = read_quoted(lexer, "quote") or_return
+	case .Quasi_Quote: val = read_quoted(lexer, "quasiquote") or_return
+	case .Deref: val = read_quoted(lexer, "deref") or_return
+	case .Unquote: val = read_quoted(lexer, "unquote") or_return
+	case .Splice_Unquote: val = read_quoted(lexer, "splice-unquote") or_return
+	case .Meta: val =read_meta(lexer) or_return
 	case .Right_Paren, .Right_Bracket, .Right_Curly:
 		return nil, .Unbalanced_Parentheses
 	case:
 		fmt.panicf("token %v not implemented yet", tok)
 	}
 	return
+}
+
+read_quoted :: proc(lexer: ^Lexer, quote_sym: string) -> (result: Mal_List, err: Error) {
+	tok := get_token(lexer) or_return
+	form := read_form(lexer, tok) or_return
+
+	list := make(Mal_List)
+	append(&list, Symbol(strings.clone(quote_sym)))
+	append(&list, form)
+	return list, nil
+}
+
+read_meta :: proc(lexer: ^Lexer) -> (result: Mal_Value, err: Error) {
+	tok := get_token(lexer) or_return
+	meta := read_form(lexer, tok) or_return
+	defer if err != nil { delete_value(meta) }
+
+	tok = get_token(lexer) or_return
+	form := read_form(lexer, tok) or_return
+
+	list := make(Mal_List)
+	append(&list, Symbol(strings.clone("with-meta")))
+	append(&list, form)
+	append(&list, meta)
+
+	return list, nil
 }
 
 read_atom :: proc(lexer: ^Lexer, tok: Token) -> (val: Mal_Value, err: Error) {
@@ -66,7 +98,12 @@ read_atom :: proc(lexer: ^Lexer, tok: Token) -> (val: Mal_Value, err: Error) {
 
 read_list :: proc(lexer: ^Lexer) -> (result: Mal_Value, err: Error) {
 	list := make(Mal_List)
-	defer if err != nil { delete(list) }
+	defer if err != nil {
+		for val in list {
+			delete_value(val)
+		}
+		delete(list)
+	}
 
 	for {
 		tok := get_token(lexer) or_return
@@ -77,12 +114,17 @@ read_list :: proc(lexer: ^Lexer) -> (result: Mal_Value, err: Error) {
 		val := read_form(lexer, tok) or_return
 		append(&list, val)
 	}
-	return list, err
+	return list, nil
 }
 
 read_vector :: proc(lexer: ^Lexer) -> (result: Mal_Value, err: Error) {
 	vector := make(Mal_Vector)
-	defer if err != nil { delete(vector) }
+	defer if err != nil {
+		for val in vector {
+			delete_value(val)
+		}
+		delete(vector)
+	}
 
 	for {
 		tok := get_token(lexer) or_return
@@ -93,7 +135,7 @@ read_vector :: proc(lexer: ^Lexer) -> (result: Mal_Value, err: Error) {
 		val := read_form(lexer, tok) or_return
 		append(&vector, val)
 	}
-	return vector, err
+	return vector, nil
 }
 
 read_map :: proc(lexer: ^Lexer) -> (result: Mal_Value, err: Error) {
@@ -101,13 +143,19 @@ read_map :: proc(lexer: ^Lexer) -> (result: Mal_Value, err: Error) {
 	hmap.keys = make([dynamic]Mal_Value)
 	hmap.values = make([dynamic]Mal_Value)
 	defer if err != nil {
+		for key in hmap.keys {
+			delete_value(key)
+		}
+		for val in hmap.values {
+			delete_value(val)
+		}
 		delete(hmap.keys)
 		delete(hmap.values)
 	}
 
 	for {
 		tok := get_token(lexer) or_return
-		if tok.kind == .Right_Bracket { break }
+		if tok.kind == .Right_Curly { break }
 		if tok.kind == .EOF {
 			return nil, .Unbalanced_Parentheses
 		}
@@ -115,11 +163,11 @@ read_map :: proc(lexer: ^Lexer) -> (result: Mal_Value, err: Error) {
 		append(&hmap.keys, key)
 
 		tok = get_token(lexer) or_return
-		if tok.kind == .EOF {
+		if tok.kind == .EOF || tok.kind == .Right_Curly {
 			return nil, .Unbalanced_Parentheses
 		}
 		val := read_form(lexer, tok) or_return
 		append(&hmap.values, val)
 	}
-	return hmap, err
+	return hmap, nil
 }

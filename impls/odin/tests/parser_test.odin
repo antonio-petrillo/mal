@@ -51,6 +51,14 @@ test_parse_empty_list :: proc(t: ^testing.T) {
 }
 
 @(test)
+test_parse_unbalanced_paren_result_in_error :: proc(t: ^testing.T) {
+	source := "(+ 1 2"
+
+	_, err := mal.read_str(source, "<test result in error if unbalanced paren>")
+	testing.expect_value(t, err, .Unbalanced_Parentheses)
+}
+
+@(test)
 test_parse_simple_list :: proc(t: ^testing.T) {
 	source := "(+ 1 2 -42)"
 	list := make(mal.Mal_List)

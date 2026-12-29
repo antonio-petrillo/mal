@@ -42,7 +42,7 @@ Token_Kind :: enum {
 	Unquote,
 	Splice_Unquote,
 	Deref,
-	Metadata,
+	Meta,
 }
 
 @(rodata)
@@ -70,7 +70,7 @@ token_kind_string := [Token_Kind]string {
 	.Unquote        = "~",
 	.Splice_Unquote = "~@",
 	.Deref          = "@",
-	.Metadata       = "^",
+	.Meta           = "^",
 }
 
 Lexer :: struct {
@@ -131,8 +131,8 @@ error_string := [Error]string{
 		.Illegal_Character = "illegal character",
 		.Invalid_Token = "invalid token",
 		.Wrong_Escape = "wrong escape sequence in string",
-		.Unterminated_String = "missing closing \" in string literal",
-		.Unbalanced_Parentheses = "unclosed parentheses",
+		.Unterminated_String = "unbalanced string literal",
+		.Unbalanced_Parentheses = "unbalanced parentheses",
 }
 
 // TODO(nto): add f64
@@ -192,7 +192,7 @@ get_token :: proc(l: ^Lexer) -> (token: Token, err: Error) {
 
 	case '@': token.kind = .Deref
 
-	case '^': token.kind = .Metadata
+	case '^': token.kind = .Meta
 
 	case '~':
 		next := l.ch
