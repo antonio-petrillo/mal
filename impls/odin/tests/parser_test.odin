@@ -8,7 +8,7 @@ test_expected_ast :: proc(t: ^testing.T, source, test_name: string, expected: []
 	ast, err := mal.read_str(source, test_name)
 	defer {
 		for node in ast {
-			mal.delete_value(node)
+			mal.release(node)
 		}
 		delete(ast)
 	}
@@ -43,9 +43,9 @@ test_expect_read_atoms :: proc(t: ^testing.T) {
 @(test)
 test_parse_empty_list :: proc(t: ^testing.T) {
 	source := "( )"
-	list := make(mal.List)
+	list := make([dynamic]mal.Value)
 	defer delete(list)
-	expected := [?]mal.Value{list}
+	expected := [?]mal.Value{mal.List(list[:])}
 
 	test_expected_ast(t, source, #procedure, expected[:])
 }
@@ -61,14 +61,14 @@ test_parse_unbalanced_paren_result_in_error :: proc(t: ^testing.T) {
 @(test)
 test_parse_simple_list :: proc(t: ^testing.T) {
 	source := "(+ 1 2 -42)"
-	list := make(mal.List)
+	list := make([dynamic]mal.Value)
 	defer delete(list)
 	append(&list, mal.Symbol("+"))
 	append(&list, i64(1))
 	append(&list, i64(2))
 	append(&list, i64(-42))
 	expected := [?]mal.Value{
-		list,
+		mal.List(list[:]),
 	}
 
 	test_expected_ast(t, source, #procedure, expected[:])
@@ -77,13 +77,13 @@ test_parse_simple_list :: proc(t: ^testing.T) {
 @(test)
 test_parse_simple_vector :: proc(t: ^testing.T) {
 	source := "[1 2 -42]"
-	vector := make(mal.Vector)
+	vector := make([dynamic]mal.Value)
 	defer delete(vector)
 	append(&vector, i64(1))
 	append(&vector, i64(2))
 	append(&vector, i64(-42))
 	expected := [?]mal.Value{
-		vector,
+		mal.Vector(vector[:]),
 	}
 
 	test_expected_ast(t, source, #procedure, expected[:])
@@ -93,41 +93,44 @@ test_parse_simple_vector :: proc(t: ^testing.T) {
 test_parse_simple_map :: proc(t: ^testing.T) {
 	source := `{:key1 1 "key2" 42 '(1 2 3) [4 5 6]}`
 	hmap: mal.Map
-	hmap.keys = make([dynamic]mal.Value)
-	hmap.values = make([dynamic]mal.Value)
-	quoted := make(mal.List)
-	list := make(mal.List)
-	vector := make(mal.Vector)
+	keys := make([dynamic]mal.Value)
+	values := make([dynamic]mal.Value)
+	quoted := make([dynamic]mal.Value)
+	list := make([dynamic]mal.Value)
+	vector := make([dynamic]mal.Value)
 	defer {
-		delete(hmap.keys)
-		delete(hmap.values)
+		delete(keys)
+		delete(values)
 		delete(quoted)
 		delete(list)
 		delete(vector)
 	}
 
-	append(&hmap.keys, mal.Keyword(":key1"))
-	append(&hmap.values, i64(1))
+	append(&keys, mal.Keyword(":key1"))
+	append(&values, i64(1))
 
-	append(&hmap.keys, string("key2"))
-	append(&hmap.values, i64(42))
+	append(&keys, string("key2"))
+	append(&values, i64(42))
 
 	append(&list, i64(1))
 	append(&list, i64(2))
 	append(&list, i64(3))
 
 	append(&quoted, mal.Symbol("quote"))
-	append(&quoted, list)
+	append(&quoted, mal.List(list[:]))
 
 	append(&vector, i64(4))
 	append(&vector, i64(5))
 	append(&vector, i64(6))
 
-	append(&hmap.keys, quoted)
-	append(&hmap.values, vector)
+	append(&keys, mal.List(quoted[:]))
+	append(&values, mal.Vector(vector[:]))
 
 	expected := [?]mal.Value{
-		hmap,
+		mal.Map{
+			keys = keys[:],
+			values = values[:],
+		},
 	}
 
 	test_expected_ast(t, source, #procedure, expected[:])
@@ -137,7 +140,7 @@ test_parse_simple_map :: proc(t: ^testing.T) {
 test_parse_quote :: proc(t: ^testing.T) {
 	source := "'a"
 
-	quote := make(mal.List)
+	quote := make([dynamic]mal.Value)
 
 	defer delete(quote)
 
@@ -145,7 +148,7 @@ test_parse_quote :: proc(t: ^testing.T) {
 	append(&quote, mal.Symbol("a"))
 
 	expected := [?]mal.Value{
-		quote,
+		mal.List(quote[:]),
 	}
 
 	test_expected_ast(t, source, #procedure, expected[:])
@@ -155,7 +158,7 @@ test_parse_quote :: proc(t: ^testing.T) {
 test_parse_quasi_quote :: proc(t: ^testing.T) {
 	source := "`a"
 
-	quasi_quote := make(mal.List)
+	quasi_quote := make([dynamic]mal.Value)
 
 	defer delete(quasi_quote)
 
@@ -163,7 +166,7 @@ test_parse_quasi_quote :: proc(t: ^testing.T) {
 	append(&quasi_quote, mal.Symbol("a"))
 
 	expected := [?]mal.Value{
-		quasi_quote,
+		mal.List(quasi_quote[:]),
 	}
 
 	test_expected_ast(t, source, #procedure, expected[:])
@@ -173,7 +176,7 @@ test_parse_quasi_quote :: proc(t: ^testing.T) {
 test_parse_unquote :: proc(t: ^testing.T) {
 	source := "~a"
 
-	unquote := make(mal.List)
+	unquote := make([dynamic]mal.Value)
 
 	defer delete(unquote)
 
@@ -181,7 +184,7 @@ test_parse_unquote :: proc(t: ^testing.T) {
 	append(&unquote, mal.Symbol("a"))
 
 	expected := [?]mal.Value{
-		unquote,
+		mal.List(unquote[:]),
 	}
 
 	test_expected_ast(t, source, #procedure, expected[:])
@@ -191,7 +194,7 @@ test_parse_unquote :: proc(t: ^testing.T) {
 test_parse_deref :: proc(t: ^testing.T) {
 	source := "@a"
 
-	deref := make(mal.List)
+	deref := make([dynamic]mal.Value)
 
 	defer delete(deref)
 
@@ -199,7 +202,7 @@ test_parse_deref :: proc(t: ^testing.T) {
 	append(&deref, mal.Symbol("a"))
 
 	expected := [?]mal.Value{
-		deref,
+		mal.List(deref[:]),
 	}
 
 	test_expected_ast(t, source, #procedure, expected[:])
@@ -209,7 +212,7 @@ test_parse_deref :: proc(t: ^testing.T) {
 test_parse_splice_unquote :: proc(t: ^testing.T) {
 	source := "~@a"
 
-	splice_unquote := make(mal.List)
+	splice_unquote := make([dynamic]mal.Value)
 
 	defer delete(splice_unquote)
 
@@ -217,7 +220,7 @@ test_parse_splice_unquote :: proc(t: ^testing.T) {
 	append(&splice_unquote, mal.Symbol("a"))
 
 	expected := [?]mal.Value{
-		splice_unquote,
+		mal.List(splice_unquote[:]),
 	}
 
 	test_expected_ast(t, source, #procedure, expected[:])
@@ -227,33 +230,35 @@ test_parse_splice_unquote :: proc(t: ^testing.T) {
 test_parse_meta :: proc(t: ^testing.T) {
 	source := "^{:a 1 :b 2} [1 2 3]"
 
-	meta := make(mal.List)
-	vector := make(mal.Vector)
-	hmap: mal.Map
-	hmap.keys = make([dynamic]mal.Value)
-	hmap.values = make([dynamic]mal.Value)
+	meta := make([dynamic]mal.Value)
+	vector := make([dynamic]mal.Value)
+	keys := make([dynamic]mal.Value)
+	values := make([dynamic]mal.Value)
 	defer {
 		delete(meta)
 		delete(vector)
-		delete(hmap.keys)
-		delete(hmap.values)
+		delete(keys)
+		delete(values)
 	}
 
-	append(&hmap.keys, mal.Keyword(":a"))
-	append(&hmap.values, i64(1))
-	append(&hmap.keys, mal.Keyword(":b"))
-	append(&hmap.values, i64(2))
+	append(&keys, mal.Keyword(":a"))
+	append(&values, i64(1))
+	append(&keys, mal.Keyword(":b"))
+	append(&values, i64(2))
 
 	append(&vector, i64(1))
 	append(&vector, i64(2))
 	append(&vector, i64(3))
 
 	append(&meta, mal.Symbol("with-meta"))
-	append(&meta, vector)
-	append(&meta, hmap)
+	append(&meta, mal.Vector(vector[:]))
+	append(&meta, mal.Map{
+		keys = keys[:],
+		values = values[:],
+	})
 
 	expected := [?]mal.Value{
-		meta,
+		mal.List(meta[:]),
 	}
 
 	test_expected_ast(t, source, #procedure, expected[:])
@@ -270,19 +275,30 @@ test_parse_fibonacci_func :: proc(t: ^testing.T) {
 	   (fib (- n 2))))))
 `
 
-	context.allocator = context.temp_allocator
-	defer free_all(context.temp_allocator)
 
-	func := make(mal.List)
-	lambda := make(mal.List)
-	args := make(mal.List)
-	ifform := make(mal.List)
-	cond := make(mal.List)
-	plus := make(mal.List)
-	branch1 := make(mal.List)
-	branch2 := make(mal.List)
-	sub1 := make(mal.List)
-	sub2 := make(mal.List)
+	func    := make([dynamic]mal.Value)
+	lambda  := make([dynamic]mal.Value)
+	args    := make([dynamic]mal.Value)
+	ifform  := make([dynamic]mal.Value)
+	cond    := make([dynamic]mal.Value)
+	plus    := make([dynamic]mal.Value)
+	branch1 := make([dynamic]mal.Value)
+	branch2 := make([dynamic]mal.Value)
+	sub1    := make([dynamic]mal.Value)
+	sub2    := make([dynamic]mal.Value)
+
+	defer {
+		delete(func)
+		delete(lambda)
+		delete(args)
+		delete(ifform)
+		delete(cond)
+		delete(plus)
+		delete(branch1)
+		delete(branch2)
+		delete(sub1)
+		delete(sub2)
+	}
 
 	append(&sub1, mal.Symbol("-"))
 	append(&sub1, mal.Symbol("n"))
@@ -293,35 +309,35 @@ test_parse_fibonacci_func :: proc(t: ^testing.T) {
 	append(&sub2, i64(2))
 
 	append(&branch1, mal.Symbol("fib"))
-	append(&branch1, sub1)
+	append(&branch1, mal.List(sub1[:]))
 
 	append(&branch2, mal.Symbol("fib"))
-	append(&branch2, sub2)
+	append(&branch2, mal.List(sub2[:]))
 
 	append(&cond, mal.Symbol("<="))
 	append(&cond, mal.Symbol("n"))
 	append(&cond, i64(1))
 
 	append(&plus, mal.Symbol("+"))
-	append(&plus, branch1)
-	append(&plus, branch2)
+	append(&plus, mal.List(branch1[:]))
+	append(&plus, mal.List(branch2[:]))
 
 	append(&ifform, mal.Symbol("if"))
-	append(&ifform, cond)
+	append(&ifform, mal.List(cond[:]))
 	append(&ifform, mal.Symbol("n"))
-	append(&ifform, plus)
+	append(&ifform, mal.List(plus[:]))
 
 	append(&args, mal.Symbol("n"))
 
 	append(&lambda, mal.Symbol("fn*"))
-	append(&lambda, args)
-	append(&lambda, ifform)
+	append(&lambda, mal.List(args[:]))
+	append(&lambda, mal.List(ifform[:]))
 
 	append(&func, mal.Symbol("def!"))
 	append(&func, mal.Symbol("fib"))
-	append(&func, lambda)
+	append(&func, mal.List(lambda[:]))
 	expected := [?]mal.Value {
-		func,
+		mal.List(func[:]),
 	}
 	test_expected_ast(t, source, #procedure, expected[:])
 }

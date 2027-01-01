@@ -5,13 +5,14 @@ import "core:strconv"
 import "core:strings"
 
 read_str :: proc(input: string, filename: string = "repl") -> (vals: []Value, err: Compile_Error) {
+	defer free_all(context.temp_allocator)
 	lexer: Lexer
 	lexer_init(&lexer, filename, input)
 
 	values := make([dynamic]Value)
 	defer if err != nil {
 		for val in values {
-			delete_value(val)
+			release(val)
 		}
 		delete(values)
 	}
@@ -65,10 +66,11 @@ read_quoted :: proc(lexer: ^Lexer, quote_sym: string) -> (result: List, err: Com
 	tok := get_token(lexer) or_return
 	form := read_form(lexer, tok) or_return
 
-	list := make(List)
-	append(&list, Symbol(strings.clone(quote_sym)))
+	list := make([dynamic]Value, allocator = context.temp_allocator)
+	sym := make_symbol(Symbol(quote_sym))
+	append(&list, sym)
 	append(&list, form)
-	return list, nil
+	return make_list(list[:]), nil
 }
 
 read_meta :: proc(lexer: ^Lexer) -> (result: Value, err: Compile_Error) {
@@ -79,12 +81,12 @@ read_meta :: proc(lexer: ^Lexer) -> (result: Value, err: Compile_Error) {
 	tok = get_token(lexer) or_return
 	form := read_form(lexer, tok) or_return
 
-	list := make(List)
-	append(&list, Symbol(strings.clone("with-meta")))
+	list := make([dynamic]Value, allocator = context.temp_allocator)
+	append(&list, make_symbol(Symbol("with-meta")))
 	append(&list, form)
 	append(&list, meta)
 
-	return list, nil
+	return make_list(list[:]), nil
 }
 
 @(rodata, private)
@@ -112,10 +114,7 @@ read_atom :: proc(lexer: ^Lexer, tok: Token) -> (val: Value, err: Compile_Error)
 		assert(ok) // the lexer already check that it is a valid number
 		val = value
 	case .String:
-		sb := strings.builder_make()
-		defer if err != nil {
-			strings.builder_destroy(&sb)
-		}
+		sb := strings.builder_make(allocator = context.temp_allocator)
 		escape_state := false
 		for ch in tok.text {
 			if escape_state {
@@ -130,11 +129,11 @@ read_atom :: proc(lexer: ^Lexer, tok: Token) -> (val: Value, err: Compile_Error)
 			else if ch == '\\' { escape_state = true }
 			else { strings.write_rune(&sb, ch) }
 		}
-		val = strings.to_string(sb)
+		val = make_string(strings.to_string(sb))
 	case .Symbol:
-		val = Symbol(strings.clone(tok.text))
+		val = make_symbol(Symbol(tok.text))
 	case .Keyword:
-		val = Keyword(strings.clone(tok.text))
+		val = make_keyword(Keyword(tok.text))
 	case:
 		return nil, .Invalid_Token
 	}
@@ -142,12 +141,11 @@ read_atom :: proc(lexer: ^Lexer, tok: Token) -> (val: Value, err: Compile_Error)
 }
 
 read_list :: proc(lexer: ^Lexer) -> (result: Value, err: Compile_Error) {
-	list := make(List)
+	list := make([dynamic]Value, allocator = context.temp_allocator)
 	defer if err != nil {
 		for val in list {
-			delete_value(val)
+			release(val)
 		}
-		delete(list)
 	}
 
 	for {
@@ -159,16 +157,15 @@ read_list :: proc(lexer: ^Lexer) -> (result: Value, err: Compile_Error) {
 		val := read_form(lexer, tok) or_return
 		append(&list, val)
 	}
-	return list, nil
+	return make_list(list[:]), nil
 }
 
 read_vector :: proc(lexer: ^Lexer) -> (result: Value, err: Compile_Error) {
-	vector := make(Vector)
+	vector := make([dynamic]Value, allocator = context.temp_allocator)
 	defer if err != nil {
 		for val in vector {
-			delete_value(val)
+			release(val)
 		}
-		delete(vector)
 	}
 
 	for {
@@ -180,22 +177,19 @@ read_vector :: proc(lexer: ^Lexer) -> (result: Value, err: Compile_Error) {
 		val := read_form(lexer, tok) or_return
 		append(&vector, val)
 	}
-	return vector, nil
+	return make_vector(vector[:]), nil
 }
 
 read_map :: proc(lexer: ^Lexer) -> (result: Value, err: Compile_Error) {
-	hmap: Map
-	hmap.keys = make([dynamic]Value)
-	hmap.values = make([dynamic]Value)
+	keys := make([dynamic]Value, allocator = context.temp_allocator)
+	values := make([dynamic]Value, allocator = context.temp_allocator)
 	defer if err != nil {
-		for key in hmap.keys {
-			delete_value(key)
+		for key in keys {
+			release(key)
 		}
-		for val in hmap.values {
-			delete_value(val)
+		for val in values {
+			release(val)
 		}
-		delete(hmap.keys)
-		delete(hmap.values)
 	}
 
 	for {
@@ -205,14 +199,14 @@ read_map :: proc(lexer: ^Lexer) -> (result: Value, err: Compile_Error) {
 			return nil, .Unbalanced_Parentheses
 		}
 		key := read_form(lexer, tok) or_return
-		append(&hmap.keys, key)
+		append(&keys, key)
 
 		tok = get_token(lexer) or_return
 		if tok.kind == .EOF || tok.kind == .Right_Curly {
 			return nil, .Unbalanced_Parentheses
 		}
 		val := read_form(lexer, tok) or_return
-		append(&hmap.values, val)
+		append(&values, val)
 	}
-	return hmap, nil
+	return make_map(keys[:], values[:]), nil
 }
