@@ -12,8 +12,6 @@ Map :: struct {
 	values: [dynamic]Value,
 }
 
-Program :: []Value
-
 Value :: union {
 	Nil,
 	bool,
@@ -25,7 +23,6 @@ Value :: union {
 	List,
 	Vector,
 	Map,
-	Program,
 }
 
 @(rodata)
@@ -78,9 +75,6 @@ value_equal :: proc(a, b: Value) -> (ok: bool) {
 		for el, idx in val.values {
 			if !value_equal(el, bval.values[idx]) { return false }
 		}
-	case Program:
-		bval := b.(Program) or_return
-		return raw_data(val) == raw_data(bval)
 	}
 
 	return true
@@ -111,10 +105,5 @@ delete_value :: proc(val: Value) {
 		}
 		delete(kind.keys)
 		delete(kind.values)
-	case Program:
-		for value in kind {
-			delete_value(value)
-		}
-		delete(kind)
 	}
 }

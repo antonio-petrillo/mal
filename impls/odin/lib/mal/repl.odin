@@ -3,7 +3,7 @@ package mal
 import "core:fmt"
 import "core:strings"
 
-eval :: proc(input: Program) -> []Value {
+eval :: proc(input: []Value) -> []Value {
 	return input
 }
 
@@ -47,16 +47,14 @@ print_rec :: proc(sb: ^strings.Builder, val: Value) {
 		if sb.buf[len(sb.buf) - 1] == ' ' { strings.pop_byte(sb) }
 		
 		strings.write_byte(sb, '}')
-	case Program:
-		for val in kind {
-			print_rec(sb, val)
-		}
 	}
 }
 
-print :: proc(values: Program) -> string {
+print :: proc(values: []Value) -> string {
 	sb := strings.builder_make()
-	print_rec(&sb, values)
+	for val in values {
+		print_rec(&sb, val)
+	}
 	return strings.to_string(sb)
 }
 

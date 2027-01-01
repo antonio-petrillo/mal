@@ -4,7 +4,7 @@ import "core:fmt"
 import "core:strconv"
 import "core:strings"
 
-read_str :: proc(input: string, filename: string = "repl") -> (vals: Program, err: Compile_Error) {
+read_str :: proc(input: string, filename: string = "repl") -> (vals: []Value, err: Compile_Error) {
 	lexer: Lexer
 	lexer_init(&lexer, filename, input)
 
