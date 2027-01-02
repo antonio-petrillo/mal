@@ -3,10 +3,6 @@ package mal
 import "core:fmt"
 import "core:strings"
 
-eval :: proc(input: []Value) -> []Value {
-	return input
-}
-
 @(private)
 print_rec :: proc(sb: ^strings.Builder, val: Value) {
 	switch kind in val {
@@ -47,6 +43,8 @@ print_rec :: proc(sb: ^strings.Builder, val: Value) {
 		if sb.buf[len(sb.buf) - 1] == ' ' { strings.pop_byte(sb) }
 		
 		strings.write_byte(sb, '}')
+	case Function:
+		strings.write_string(sb, "<func>")
 	}
 }
 
@@ -58,15 +56,24 @@ print :: proc(values: []Value) -> string {
 	return strings.to_string(sb)
 }
 
-rep :: proc(input: string) -> string {
-	readed, err_parse := read_str(input)
+rep :: proc(input: string, env: ^Env) -> string {
+	asts, err_parse := read_str(input)
 
 	if err_parse != nil {
 		return strings.clone(compile_error_string[err_parse])
 	}
 
-	evaluated := eval(readed)
-	printed := print(evaluated)
+	sb := strings.builder_make()
 
-	return printed
+	for ast in asts {
+		evaluated, err_eval := eval(ast, env)
+		if err_eval != nil {
+			strings.write_string(&sb, eval_error_string[err_eval])
+			continue
+		}
+		print_rec(&sb, evaluated)
+		strings.write_string(&sb, "\n")
+	}
+
+	return strings.to_string(sb)
 }

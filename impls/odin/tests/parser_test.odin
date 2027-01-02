@@ -5,17 +5,21 @@ import "core:testing"
 import "mal:mal"
 
 test_expected_ast :: proc(t: ^testing.T, source, test_name: string, expected: []mal.Value, loc := #caller_location) {
-	ast, err := mal.read_str(source, test_name)
+	asts, err := mal.read_str(source, test_name)
+	if !testing.expect_value(t, err, nil) {
+		return
+	}
+
 	defer {
-		for node in ast {
-			mal.release(node)
+		for ast in asts {
+			mal.release(ast)
 		}
-		delete(ast)
+		delete(asts)
 	}
 	if !testing.expect_value(t, err, .None, loc = loc) { return }
-	if !testing.expect_value(t, len(ast), len(expected), loc = loc) { return }
+	if !testing.expect_value(t, len(asts), len(expected), loc = loc) { return }
 
-	for got, idx in ast {
+	for got, idx in asts {
 		expected_ast := expected[idx]
 		if !testing.expect(t, mal.value_equal(got, expected_ast), loc = loc) { return }
 	}
